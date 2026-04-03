@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Burmese Stories Viewer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Satoshi:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e10;
+    --surface: #18181b;
+    --surface-2: #1e1e22;
+    --border: #2a2a2e;
+    --text: #e4e4e7;
+    --text-dim: #71717a;
+    --accent: #f59e0b;
+    --accent-dim: rgba(245, 158, 11, 0.12);
+    --accent-hover: #fbbf24;
+    --action-color: #a78bfa;
+    --thought-bg: #1a1a2e;
+    --thought-border: #312e81;
+    --thought-accent: #818cf8;
+    --dialogue-bg: #1a2535;
+    --dialogue-border: #1e3a5f;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Satoshi', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Top Bar ── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(14, 14, 16, 0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .topbar-title {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  .topbar-title span {
+    color: var(--text-dim);
+    font-weight: 400;
+    margin-left: 4px;
+  }
+
+  .file-btn {
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    color: var(--text-dim);
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .file-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .file-btn.loaded { border-style: solid; border-color: var(--accent); color: var(--accent); }
+
+  .line-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  .line-group label {
+    font-size: 13px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .line-input {
+    width: 80px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .line-input:focus { border-color: var(--accent); }
+
+  .go-btn {
+    background: var(--accent);
+    border: none;
+    color: #000;
+    padding: 8px 18px;
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .go-btn:hover { background: var(--accent-hover); }
+  .go-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .line-info {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .nav-arrows {
+    display: flex;
+    gap: 4px;
+  }
+  .nav-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.2s;
+  }
+  .nav-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* ── Main Content ── */
+  .main-container {
+    flex: 1;
+    max-width: 860px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 32px 20px 80px;
+  }
+
+  /* ── Empty State ── */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 60vh;
+    text-align: center;
+    gap: 12px;
+    animation: fadeIn 0.5s ease;
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 8px; opacity: 0.5; }
+  .empty-state h2 { font-size: 18px; font-weight: 600; color: var(--text); }
+  .empty-state p { font-size: 14px; color: var(--text-dim); max-width: 360px; line-height: 1.6; }
+
+  /* ── Scenario Header ── */
+  .scenario-header {
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+    animation: fadeIn 0.4s ease;
+  }
+
+  .scenario-title {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--accent);
+    line-height: 1.3;
+    margin-bottom: 12px;
+  }
+
+  .scenario-setting {
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.7;
+    margin-bottom: 16px;
+    font-style: italic;
+    padding-left: 12px;
+    border-left: 2px solid var(--border);
+  }
+
+  .characters-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+
+  .characters-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .character-chip {
+    background: var(--accent-dim);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    color: var(--accent);
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  /* ── Roleplay Log ── */
+  .log-entry {
+    margin-bottom: 28px;
+    animation: slideUp 0.35s ease both;
+  }
+  .log-entry:nth-child(1) { animation-delay: 0s; }
+  .log-entry:nth-child(2) { animation-delay: 0.05s; }
+  .log-entry:nth-child(3) { animation-delay: 0.10s; }
+  .log-entry:nth-child(4) { animation-delay: 0.15s; }
+  .log-entry:nth-child(5) { animation-delay: 0.20s; }
+  .log-entry:nth-child(n+6) { animation-delay: 0.25s; }
+
+  .entry-role {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin-bottom: 8px;
+    padding: 0 2px;
+  }
+
+  /* Action */
+  .entry-action {
+    font-size: 13.5px;
+    color: var(--action-color);
+    font-style: italic;
+    line-height: 1.65;
+    padding: 8px 14px;
+    border-left: 2px solid var(--action-color);
+    margin-bottom: 8px;
+    opacity: 0.85;
+    word-wrap: break-word;
+  }
+
+  /* Thought (collapsible) */
+  .thought-block {
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--thought-border);
+    background: var(--thought-bg);
+    overflow: hidden;
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+
+  .thought-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    cursor: pointer;
+    user-select: none;
+    color: var(--thought-accent);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    transition: background 0.15s;
+  }
+  .thought-toggle:hover { background: rgba(129, 140, 248, 0.06); }
+
+  .thought-toggle .arrow {
+    display: inline-block;
+    transition: transform 0.25s ease;
+    font-size: 10px;
+  }
+  .thought-block.open .thought-toggle .arrow { transform: rotate(90deg); }
+
+  .thought-content {
+    display: none;
+    padding: 0 14px 14px;
+    color: var(--text-dim);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .thought-block.open .thought-content { display: block; }
+
+  .thought-content::-webkit-scrollbar { width: 5px; }
+  .thought-content::-webkit-scrollbar-track { background: transparent; }
+  .thought-content::-webkit-scrollbar-thumb { background: var(--thought-border); border-radius: 4px; }
+
+  /* Dialogue */
+  .entry-dialogue {
+    background: var(--dialogue-bg);
+    border: 1px solid var(--dialogue-border);
+    border-radius: var(--radius);
+    border-bottom-left-radius: 4px;
+    padding: 14px 18px;
+    font-size: 15px;
+    line-height: 1.7;
+    word-wrap: break-word;
+    white-space: pre-wrap;
+    color: var(--text);
+  }
+
+  /* ── Keyframes ── */
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .topbar { padding: 12px 14px; gap: 10px; }
+    .line-group { margin-left: 0; width: 100%; }
+    .main-container { padding: 20px 12px 60px; }
+    .scenario-title { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">Burmese Stories <span>viewer</span></div>
+  <button class="file-btn" id="fileBtn" onclick="document.getElementById('fileInput').click()">Load .jsonl file</button>
+  <input type="file" id="fileInput" accept=".jsonl,.json,.txt" hidden>
+
+  <div class="line-group">
+    <label>Story #</label>
+    <div class="nav-arrows">
+      <button class="nav-btn" id="prevBtn" onclick="navigate(-1)" disabled>◀</button>
+      <button class="nav-btn" id="nextBtn" onclick="navigate(1)" disabled>▶</button>
+    </div>
+    <input class="line-input" type="number" id="lineNum" min="1" value="1" disabled>
+    <button class="go-btn" id="goBtn" onclick="renderLine()" disabled>Go</button>
+    <span class="line-info" id="lineInfo"></span>
+  </div>
+</div>
+
+<div class="main-container" id="mainArea">
+  <div class="empty-state">
+    <div class="icon">📖</div>
+    <h2>No story loaded</h2>
+    <p>Load a <strong>.jsonl</strong> file — each line should be a JSON object with <code>scenario_title</code>, <code>setting</code>, <code>characters</code>, and <code>roleplay_log</code>.</p>
+  </div>
+</div>
+
+<script>
+let lines = [];
+let currentLine = 0;
+
+const fileInput = document.getElementById('fileInput');
+const fileBtn   = document.getElementById('fileBtn');
+const lineNum   = document.getElementById('lineNum');
+const goBtn     = document.getElementById('goBtn');
+const prevBtn   = document.getElementById('prevBtn');
+const nextBtn   = document.getElementById('nextBtn');
+const lineInfo  = document.getElementById('lineInfo');
+const mainArea  = document.getElementById('mainArea');
+
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const raw = ev.target.result.trim().split('\n');
+    lines = [];
+    raw.forEach((l, i) => {
+      const trimmed = l.trim();
+      if (!trimmed) return;
+      try {
+        lines.push(JSON.parse(trimmed));
+      } catch (err) {
+        console.warn(`Line ${i + 1}: parse error`, err);
+      }
+    });
+
+    if (lines.length === 0) {
+      alert('No valid JSON lines found.');
+      return;
+    }
+
+    fileBtn.textContent = file.name;
+    fileBtn.classList.add('loaded');
+    lineNum.disabled = false;
+    goBtn.disabled = false;
+    lineNum.max = lines.length;
+    lineNum.value = 1;
+    lineInfo.textContent = `/ ${lines.length}`;
+    renderLine();
+  };
+  reader.readAsText(file);
+});
+
+lineNum.addEventListener('keydown', e => { if (e.key === 'Enter') renderLine(); });
+
+function navigate(dir) {
+  const next = currentLine + dir;
+  if (next < 1 || next > lines.length) return;
+  lineNum.value = next;
+  renderLine();
+}
+
+function updateNavButtons() {
+  prevBtn.disabled = currentLine <= 1;
+  nextBtn.disabled = currentLine >= lines.length;
+}
+
+function renderLine() {
+  const idx = parseInt(lineNum.value, 10);
+  if (isNaN(idx) || idx < 1 || idx > lines.length) {
+    alert(`Enter a number between 1 and ${lines.length}`);
+    return;
+  }
+
+  currentLine = idx;
+  lineNum.value = idx;
+  updateNavButtons();
+
+  const story = lines[idx - 1];
+  mainArea.innerHTML = '';
+
+  // ── Scenario Header ──
+  const header = document.createElement('div');
+  header.className = 'scenario-header';
+
+  if (story.scenario_title) {
+    const title = document.createElement('div');
+    title.className = 'scenario-title';
+    title.textContent = story.scenario_title;
+    header.appendChild(title);
+  }
+
+  if (story.setting) {
+    const setting = document.createElement('div');
+    setting.className = 'scenario-setting';
+    setting.textContent = story.setting;
+    header.appendChild(setting);
+  }
+
+  if (Array.isArray(story.characters) && story.characters.length > 0) {
+    const label = document.createElement('div');
+    label.className = 'characters-label';
+    label.textContent = 'Characters';
+    header.appendChild(label);
+
+    const list = document.createElement('div');
+    list.className = 'characters-list';
+    story.characters.forEach(name => {
+      const chip = document.createElement('span');
+      chip.className = 'character-chip';
+      chip.textContent = name;
+      list.appendChild(chip);
+    });
+    header.appendChild(list);
+  }
+
+  mainArea.appendChild(header);
+
+  // ── Roleplay Log ──
+  const log = Array.isArray(story.roleplay_log) ? story.roleplay_log : [];
+  log.forEach(entry => {
+    const entryEl = document.createElement('div');
+    entryEl.className = 'log-entry';
+
+    // Character name
+    if (entry.role) {
+      const roleEl = document.createElement('div');
+      roleEl.className = 'entry-role';
+      roleEl.textContent = entry.role;
+      entryEl.appendChild(roleEl);
+    }
+
+    // Action
+    if (entry.action) {
+      const actionEl = document.createElement('div');
+      actionEl.className = 'entry-action';
+      actionEl.textContent = entry.action;
+      entryEl.appendChild(actionEl);
+    }
+
+    // Thought (collapsible)
+    if (entry.thought) {
+      const block = document.createElement('div');
+      block.className = 'thought-block';
+
+      const toggle = document.createElement('div');
+      toggle.className = 'thought-toggle';
+      toggle.innerHTML = '<span class="arrow">▶</span> စိတ်ထဲမှာ';
+      toggle.addEventListener('click', () => block.classList.toggle('open'));
+
+      const content = document.createElement('div');
+      content.className = 'thought-content';
+      content.textContent = entry.thought;
+
+      block.appendChild(toggle);
+      block.appendChild(content);
+      entryEl.appendChild(block);
+    }
+
+    // Dialogue
+    if (entry.dialogue) {
+      const dialogueEl = document.createElement('div');
+      dialogueEl.className = 'entry-dialogue';
+      dialogueEl.textContent = entry.dialogue;
+      entryEl.appendChild(dialogueEl);
+    }
+
+    mainArea.appendChild(entryEl);
+  });
+
+  mainArea.scrollTop = 0;
+}
+</script>
+
+</body>
+</html>
