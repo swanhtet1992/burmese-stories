@@ -1,50 +1,31 @@
 # Burmese Stories
 
-This repository contains the generation pipeline used to create a synthetic dataset of rich, multi-turn Burmese conversations.
+A synthetic dataset of **15,412 multi-turn Burmese roleplay conversations** spanning 17 genres and 16 tones. Each story contains structured dialogue, actions, and inner thoughts written in colloquial Burmese.
 
-## 1. Overview
+## Dataset Summary
 
-The script (`synthesis.py`) performs the following operations:
-1.  **Ingestion:** Loads the `iamketan25/roleplay-instructions-dataset` from Hugging Face.
-2.  **Style Injection:** Randomly assigns a **Genre** (e.g., *Tragic Romance*, *Murder Mystery*) and a **Tone** (e.g., *Sarcastic*, *Melancholic*) to the scenario.
-3.  **Creative Adaptation:** Prompts the model to reimagine the context. A simple prompt like "Buying a phone" becomes "Buying a burner phone in a back alley" if the genre is Thriller.
-4.  **Structured Output:** Generates a JSON object containing the setting, characters, and a dialogue log including **Actions**, **Inner Thoughts**, and **Spoken Burmese**.
+| Metric | Value |
+|---|---|
+| Total stories | 15,412 |
+| Total conversation turns | 157,018 |
+| Total Burmese syllables | 18,475,202 |
+| Total Myanmar script characters | 52,208,819 |
+| Unique character names | 5,472 |
+| Avg turns per story | 10.2 |
+| Avg characters per story | 2.2 |
+| Bilingual titles (Burmese + English) | 52.4% |
+| Storage size | 180.3 MB |
+| Files | 31 JSONL |
 
-## 2. Dependencies & Setup
+### Average Text Length per Turn
 
-### Requirements
-*   Python 3.8+
-*   Google GenAI SDK (`google-genai`)
-*   Hugging Face Datasets (`datasets`)
+| Field | Characters | Myanmar Chars | Syllables |
+|---|---|---|---|
+| Dialogue | 102.5 | 91.6 | 34.0 |
+| Action | 151.6 | 140.0 | 46.0 |
+| Thought | 110.8 | 100.9 | 37.6 |
 
-### Installation
-```bash
-pip install google-genai datasets
-```
-
-### Configuration
-Before running, ensure you have a valid Google Gemini API key.
-1.  Open the script.
-2.  Insert your key: `API_KEY = "YOUR_KEY_HERE"` (Or better yet, load it from an environment variable).
-3.  Adjust `MODEL_NAME` if necessary (currently set to `gemini-3-flash-preview`).
-
-## 3. Usage
-
-Run the generator directly:
-
-```bash
-python synthesis.py
-```
-
-The script will:
-*   Iterate through the source dataset.
-*   Print the current scenario being processed.
-*   Write valid generations to `conversation.jsonl` in real-time.
-*   Sleep for 3 seconds between requests to respect rate limits.
-
-**Note:** If a Rate Limit (429) error occurs, the script currently exits to prevent further errors.
-
-## 4. Output Schema
+## Data Schema
 
 The output is a **JSONL** file (`conversation.jsonl`). Each line is a valid JSON object with the following structure:
 
@@ -56,56 +37,91 @@ The output is a **JSONL** file (`conversation.jsonl`). Each line is a valid JSON
   "roleplay_log": [
     {
       "role": "Character Name",
-      "action": "Description of physical actions (Burmese)",
-      "thought": "Internal monologue/feelings (Burmese)",
+      "action": "Physical actions and body language (Burmese)",
+      "thought": "Internal monologue and feelings (Burmese)",
       "dialogue": "Spoken dialogue (Colloquial Burmese)"
     }
   ]
 }
 ```
 
-## 5. Generator Configuration (Genres & Tones)
+## Loading the Dataset
 
-The script is hardcoded with specific stylistic constraints to ensure diversity.
+```python
+import json
+from pathlib import Path
 
-*   **Genres:** Includes Romance, Drama, Thriller, Action/Crime, and Comedy.
-*   **Tones:** Ranges from Wholesome & Sweet to Aggressive, Philosophical, or Desperate.
+stories = []
+for f in sorted(Path(".").glob("conversations*.jsonl")):
+    for line in open(f, encoding="utf-8"):
+        line = line.strip()
+        if line:
+            stories.append(json.loads(line))
 
-*To modify the distribution, edit the `genres` and `tones` lists in the script.*
+print(f"Loaded {len(stories)} stories")
+```
 
-## 6. Viewer
+## Generation Pipeline
 
-The `viewer.html` file provides a web-based interface for viewing the generated Burmese stories. It allows users to load JSONL files and navigate through the stories interactively.
+Stories were generated using **Google Gemini 3 Flash** (`gemini-3-flash-preview`) via `synthesis.py`.
 
-### Features
-- Load and display .jsonl files containing story data
-- Navigate through stories using number input or arrow buttons
-- Display scenario titles, settings, characters, and roleplay logs
-- Collapsible inner thoughts for better readability
-- Styled dialogue and action descriptions
-- Responsive design for mobile and desktop
+**Process:**
+1. Loads seed scenarios from [`iamketan25/roleplay-instructions-dataset`](https://huggingface.co/datasets/iamketan25/roleplay-instructions-dataset)
+2. Randomly assigns a genre and tone to each scenario
+3. Prompts the model to creatively adapt the scenario into a structured Burmese roleplay
+4. Outputs structured JSON with setting, characters, and multi-turn dialogue
 
-### Usage
-1. Open `viewer.html` in a web browser
-2. Click "Load .jsonl file" and select one of the generated conversation files (e.g., `conversations.jsonl`)
-3. Use the navigation controls to browse through different stories
-4. Expand/collapse thought blocks to read internal monologues
+**Genres** include Romantic Comedy, Tragic Romance, Murder Mystery, Psychological Horror, Survival, Satire, and more (17 total).
+
+**Tones** range from Wholesome & Sweet to Aggressive & Tense, Philosophical & Deep, Secretive & Whispering, and more (16 total).
+
+### Running the Generator
+
+```bash
+pip install google-genai datasets
+```
+
+Set your API key in `synthesis.py` and run:
+
+```bash
+python synthesis.py
+```
+
+## Viewer
+
+A browser-based viewer (`viewer.html`) is included for browsing stories interactively.
+
+1. Open `viewer.html` in a browser
+2. Load any `conversations*.jsonl` file
+3. Navigate stories with arrow controls
 
 ![Viewer Screenshot](viewer_screenshot.png)
 
-## 7. License & Attribution
+## Disclaimer
 
-**Source Model:** Google Gemini 3 Flash
-**License:** CC BY 4.0 (Non-Competition)
+### Fictional Content
 
-Any data generated by this script is subject to Google's Generative AI Terms of Service. You must credit Google Gemini when publishing or using datasets created with this tool.
+All scenarios, characters, names, places, and events are **purely fictional**. Any resemblance to actual persons or events is coincidental.
 
-## 8. Disclaimer: Synthetic Nature & Coincidence
+### Name Repetition
 
-### A. Fictional Content
-All scenarios, characters, names, businesses, places, events, and incidents in this dataset are **purely the products of the AI model's imagination** or used in a fictitious manner. Any resemblance to actual persons, living or dead, or actual events is purely coincidental.
+Certain Burmese names (e.g., မင်းခန့်, မေ, မင်းထက်) appear frequently across unrelated stories. This is an artifact of the model favoring statistically common names from its training data. Each story is an isolated scenario — recurring names do not imply a shared narrative.
 
-### B. Name Repetition & Model Bias
-Users may notice a high frequency of specific Burmese names appearing across unrelated stories.
-*   **Reason:** This is an artifact of the underlying model (Gemini). The model tends to prioritize statistically common names found in its training corpus when asked to "invent" characters.
-*   **Note:** These recurrences do **not** indicate a continuous narrative or the same character across different files. Please treat each entry as an isolated universe unless specified otherwise.
+## License & Attribution
+
+- **Source Model:** Google Gemini 3 Flash
+- **License:** CC BY 4.0
+- **Seed Data:** [iamketan25/roleplay-instructions-dataset](https://huggingface.co/datasets/iamketan25/roleplay-instructions-dataset)
+
+Generated data is subject to [Google's Generative AI Terms of Service](https://ai.google.dev/gemini-api/terms). Please credit Google Gemini when publishing or using this dataset.
+
+## Citation
+
+```bibtex
+@misc{burmese-stories-2025,
+  title={Burmese Stories: Synthetic Multi-Turn Burmese Roleplay Dataset},
+  author={Lin Myat Ko},
+  year={2025},
+  url={https://github.com/L16H7/burmese-stories}
+}
+```
